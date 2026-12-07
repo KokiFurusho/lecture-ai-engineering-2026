@@ -4,20 +4,68 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
+- STEP 4 の `cloudfront_distribution_id`：`E1V8NZ297JXM3F`
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：`HTTP/2 401`
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-07T05:20:06.761000+00:00 2026/12/07/[$LATEST]e38702dcc1414e30863a2045ffd821cc Using model: us.amazon.nova-lite-v1:0
+2026-12-07T05:20:12.425000+00:00 2026/12/07/[$LATEST]e38702dcc1414e30863a2045ffd821cc Bedrock response: {"output": {"message": {"content": [{"text": "LoRA（Low-Rank Adaptation）は、大規模言語モデルのパラメータを効率的に更新するための技術です。従来の方法では、モデル全体のパラメータを更新することで大きな計算コストとメモリ消費がかかりますが、LoRAはモデルの特定の部分のみを更新することで、これらの問題を軽減します。\n\n### 主な特徴\n\n1. **低ランク行列近似**:\n   - モデルの重み行列を低ランク行列の積に近似します。これにより、パラメータ数を大幅に削減できます。\n\n2. **効率的な学習**:\n   - 学習過程で、低ランク行列のパラメータのみを更新することで、計算コストとメモリ使用量を大幅に削減できます。\n\n3. **転移学習の容易性**:\n   - 新しいタスクに適応する際に、モデルの既存の重みを大きく変更することなく、低ランク行列のみを調整できるため、転移学習が容易になります。\n\n### 応用例\n\n- **自然言語処理**: テキスト生成、文章要約、機械翻訳などのタスクに適用されています。\n- **カスタマイズ**: 特定の分野や用途にモデルをカスタマイズする際に有効です。\n\n### 利点\n\n- **計算効率**: モデルの更新にかかる計算コストが低減されます。\n- **メモリ効率**: 必要とされるメモリが少なくて済むため、より大規模なモデルの実装が可能になります。\n- **転移学習の容易性**: 新しいタスクにモデルを適応させるのが容易です。\n\nLoRAは、大規模モデルの有効活用と柔軟なカスタマイズを可能にする技術として注目されています。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 6, "outputTokens": 419, "totalTokens": 425, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-07T05:20:12.441000+00:00 2026/12/07/[$LATEST]e38702dcc1414e30863a2045ffd821cc REPORT RequestId: 7e2a7c88-e25e-4061-9a73-49ce96f7d956	Duration: 7532.92 ms	Billed Duration: 7923 ms	Memory Size: 128 MB	Max Memory Used: 92 MB	Init Duration: 389.59 ms
 ```
 
 - 気づき・疑問：
@@ -55,11 +103,11 @@
 
 | | 変更前 | 変更後 |
 |---|---|---|
-| `inputTokens` | 【記入】 | 【記入】 |
-| `outputTokens` | 【記入】 | 【記入】 |
-| `stopReason` | 【記入】 | 【記入】 |
-| `Duration`（コールドスタートの行は除く） | 【記入】 | 【記入】 |
-| 回答の様子 | 【記入】 | 【記入】 |
+| `inputTokens` | 6 | 【記入】 |
+| `outputTokens` | 419 | 【記入】 |
+| `stopReason` | `end_turn` | 【記入】 |
+| `Duration`（コールドスタートの行は除く） | 1788.63 ms（新しい会話で続けて送った、コールドスタートでない回の値。この回の `outputTokens` は 346、`stopReason` は `end_turn`。コールドスタートの回は 7532.92 ms・8434.55 ms） | 【記入】 |
+| 回答の様子 | 見出し（主な特徴・応用例・利点）と箇条書きを使った長い回答。途中で切れずに終わった | 【記入】 |
 
 - 戻し方と、戻した結果：
   - 戻し方：リポジトリ直下で `git diff simplechat/lambda/index.py` で変更点を確かめ、`git restore simplechat/lambda/index.py` で戻します（コミット後なら `git restore --source=lec07-start simplechat/lambda/index.py`）。そのあと `simplechat/terraform` で `terraform plan -out=day7.tfplan` を実行し、ふたたび `aws_lambda_function.chat` の `source_code_hash` だけが変わる（`0 to add, 1 to change, 0 to destroy`）ことを確かめてから `terraform apply day7.tfplan` で適用します。`terraform.tfvars` は変えていないので、戻す必要はありません。
