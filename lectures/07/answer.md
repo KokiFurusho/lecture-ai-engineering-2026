@@ -74,10 +74,12 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
+- どこまで進んだか：実装
 - やったこと：
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
 - AI ツールを使った箇所と、自分で確かめた範囲：
+  - AI ツール（Claude Code）を使った箇所：AWS へのログインのコマンドの実行（デバイスコードの許可は自分で行った）、state 用バケットの作成、画面のビルド、`terraform.tfvars` の作成、`terraform init`・`fmt`・`validate`・`plan`・`apply`（保存した plan ファイルだけを渡す）、ログイン前の `curl`、Lambda のログの取得と整理、`git restore` と差分の表示、`answer.md` への記入、commit と push。
+  - 自分で確かめた範囲：`apply` の前に、毎回 AI が見せたマスク付きの plan を読んで「承認」と書いた（初回・実装・戻すときの 3 回。`-auto-approve` は使わせず、`destroy`・`state` のコマンドも使わせていない）。画面へのログインとパスワードの変更、「LoRAとは何ですか？」の質問は、自分でブラウザで行った。比べる値は、コールドスタートでない回、かつ会話をクリアして送った回（`inputTokens` が 6 または 36）を AI がログから選び、その条件を自分も確認した。
 - 気づき・疑問：
 
 ### 実装 の記録
@@ -91,10 +93,27 @@
   - デプロイ前の確認：Bedrock の呼び出しを偽物に差し替えて `lambda_handler` を手元で実行し、送られるペイロードに `system` が入ること、`messages` の並び（user → assistant → user）と `inferenceConfig` が変わっていないこと、200 が返ることを確かめました。
 - plan の差分（最後の行と、変わるリソース）：
   - 予想：`Plan: 0 to add, 1 to change, 0 to destroy.`。変わるのは `aws_lambda_function.chat` の `source_code_hash` だけ（update in-place）で、環境変数・IAM・API Gateway・CloudFront は変わらないはずです。
-  - 実際の結果【デプロイ後に記入。`terraform show -no-color day7.tfplan | sed ...` の結果から貼る】：
+  - 実際の結果：予想どおり `Plan: 0 to add, 1 to change, 0 to destroy.` で、`aws_lambda_function.chat` の update in-place だけでした。値が変わるのは `source_code_hash` で、`last_modified` はコードの更新に伴って変わる時刻のため `(known after apply)` と表示されます。環境変数・IAM・API Gateway・CloudFront は変わりません。適用の結果は `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.` でした。`terraform show -no-color day7.tfplan | sed ...` の結果：
 
 ```text
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
 
+Terraform will perform the following actions:
+
+  # aws_lambda_function.chat will be updated in-place
+  ~ resource "aws_lambda_function" "chat" {
+        id                             = "simplechat-chat"
+      ~ last_modified                  = "2026-12-07T05:07:43.159+0000" -> (known after apply)
+      ~ source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM=" -> "ZW3lGJ/zqNZ9MqlNLSbZtCa5pdXoymahdaGBkswo03w="
+        tags                           = {}
+        # (30 unchanged attributes hidden)
+
+        # (4 unchanged blocks hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
 ```
 
 - 変更の前後の結果（同じ質問での違い）：
@@ -103,15 +122,17 @@
 
 | | 変更前 | 変更後 |
 |---|---|---|
-| `inputTokens` | 6 | 【記入】 |
-| `outputTokens` | 419 | 【記入】 |
-| `stopReason` | `end_turn` | 【記入】 |
-| `Duration`（コールドスタートの行は除く） | 1788.63 ms（新しい会話で続けて送った、コールドスタートでない回の値。この回の `outputTokens` は 346、`stopReason` は `end_turn`。コールドスタートの回は 7532.92 ms・8434.55 ms） | 【記入】 |
-| 回答の様子 | 見出し（主な特徴・応用例・利点）と箇条書きを使った長い回答。途中で切れずに終わった | 【記入】 |
+| `inputTokens` | 6 | 36 |
+| `outputTokens` | 419 | 66 |
+| `stopReason` | `end_turn` | `end_turn` |
+| `Duration`（コールドスタートの行は除く） | 1788.63 ms（新しい会話で続けて送った、コールドスタートでない回の値。この回の `outputTokens` は 346、`stopReason` は `end_turn`。コールドスタートの回は 7532.92 ms・8434.55 ms） | 676.44 ms（会話をクリアして続けて送った 2 回目の値。すぐ前の 1 回目も 663.67 ms・`outputTokens` 75。デプロイ直後のコールドスタートの回は 6139.50 ms・`outputTokens` 74） |
+| 回答の様子 | 見出し（主な特徴・応用例・利点）と箇条書きを使った長い回答。途中で切れずに終わった | 見出しも箇条書きもない 3 文だけの回答（「LoRAとは、機械学習モデルの効率的な調整を可能にする技術です。」から始まる）。途中で切れずに終わった（`end_turn`） |
 
+  - 結果のまとめ：予想どおり、`inputTokens` はシステムプロンプトの分だけ 30 増え（6 → 36）、`outputTokens` は約 6 分の 1（419 → 66。変更前は回によって 346〜419、変更後は 66〜75）、コールドスタートでない回の `Duration` は約 2.6 分の 1（1788.63 ms → 676.44 ms）に減りました。`stopReason` はどちらも `end_turn` で、短くても文は途中で切れていません。ただし、回答は「何の略か・何をする技術か・何に役立つか」だけになり、低ランク行列で重みの差分を表すという仕組みの説明は、変更前より薄くなりました。
+  - 測定の注意：コールドスタートの回（`Init Duration` が付く行）は、自分のアカウントの Bedrock で `ThrottlingException` が返ったあとに共有の Bedrock へ切り替える往復も含むため、6〜8 秒かかりました。比べるときは除いています。また、会話をクリアせずに続けて送ると、前の会話が入力に含まれて `inputTokens` が増える（変更前は 6 → 431・362、変更後は 36 → 120）ので、その回も比べる対象から外しました。
 - 戻し方と、戻した結果：
   - 戻し方：リポジトリ直下で `git diff simplechat/lambda/index.py` で変更点を確かめ、`git restore simplechat/lambda/index.py` で戻します（コミット後なら `git restore --source=lec07-start simplechat/lambda/index.py`）。そのあと `simplechat/terraform` で `terraform plan -out=day7.tfplan` を実行し、ふたたび `aws_lambda_function.chat` の `source_code_hash` だけが変わる（`0 to add, 1 to change, 0 to destroy`）ことを確かめてから `terraform apply day7.tfplan` で適用します。`terraform.tfvars` は変えていないので、戻す必要はありません。
-  - 戻した結果【記入：plan の最後の行と、同じ質問で回答の長さが元に戻ったか】：
+  - 戻した結果：手元に `lec07-start` タグがなかったので、`git fetch -f https://github.com/matsuolab/lecture-ai-engineering-2026.git tag lec07-start` で取ってから `git restore --source=lec07-start simplechat/lambda/index.py` で戻しました（差分は `"system"` の 3 行が消えるだけ）。plan は `Plan: 0 to add, 1 to change, 0 to destroy.` で、`aws_lambda_function.chat` の `source_code_hash` が `ZW3lGJ…` → `97za2F…`（演習で最初にデプロイしたときと同じ値）に戻るだけでした。適用の結果は `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.` です。同じ質問（会話をクリアして続けて 2 回）では、`inputTokens` が 36 → 6 に戻り、`outputTokens` は 345・319、`stopReason` は `end_turn`、コールドスタートでない回の `Duration` は 1704.72 ms でした。回答も、複数の段落と番号付きの箇条書き（利点 3 つ）を使った長い形に戻りました。
 
 ### 発展1 の記録
 
