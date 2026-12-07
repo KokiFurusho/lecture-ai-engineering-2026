@@ -190,9 +190,6 @@ def lambda_handler(event, context):
 
         # invoke_model用のリクエストペイロード
         request_payload = {
-            # Lecture 7 homework (implementation): add a system prompt so the model
-            # answers concisely in Japanese (fewer output tokens -> lower cost/latency)
-            "system": [{"text": "あなたは日本語で答えるアシスタントです。回答は要点を3文以内で簡潔にまとめてください。"}],
             "messages": bedrock_messages,
             "inferenceConfig": {
                 "maxTokens": 512,
